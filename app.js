@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "6.02";
+const APP_VERSION = "6.03";
 const KEYS = { lavori: "todo_lavori", articoli: "todo_articoli", movimenti: "todo_movimenti", impianti: "todo_impianti", coda: "todo_coda", impegni: "todo_impegni", catalogo: "todo_catalogo", preventivi: "todo_preventivi" };
 
 // ============ SINCRONIZZAZIONE FIREBASE (Firestore + Storage) ============
@@ -10,6 +10,15 @@ const KEYS = { lavori: "todo_lavori", articoli: "todo_articoli", movimenti: "tod
 // documento resta solo il link, per non sforare il limite di 1MB per documento.
 const remoteCache = {};
 let realtimeAvviato = false;
+
+// Ridisegno "automatico" (dati in arrivo da Firestore, errore di sincronizzazione, banner di
+// aggiornamento): se c'è un form aperto lo salta, altrimenti ricostruirebbe la schermata da zero
+// e cancellerebbe quello che l'utente sta scrivendo (cliente, descrizione, importo...).
+// Quando il form si chiude c'è sempre un render() esplicito che mostra i dati aggiornati.
+function renderAutomatico() {
+  if (state.authUser && root.querySelector("form")) return;
+  render();
+}
 
 function avviaSincronizzazioneRealtime() {
   if (realtimeAvviato) return;
@@ -22,11 +31,11 @@ function avviaSincronizzazioneRealtime() {
       remoteCache[coll] = JSON.parse(JSON.stringify(arr)); // copia indipendente: l'app modifica state[prop] "sul posto",
       // se remoteCache puntasse allo stesso array quelle modifiche sparirebbero anche da qui, e il confronto con
       // Firestore non vedrebbe più nessuna differenza da salvare
-      render();
+      renderAutomatico();
     }, (err) => {
       console.error(err);
       state.syncError = "Sincronizzazione non riuscita: " + err.message;
-      render();
+      renderAutomatico();
     });
   });
 }
@@ -75,7 +84,7 @@ function saveArr(key, arr) {
   pushToFirestore(key, arr).catch((err) => {
     console.error(err);
     state.syncError = "Sincronizzazione non riuscita: " + err.message;
-    render();
+    renderAutomatico();
   });
 }
 
@@ -91,7 +100,7 @@ function incrementaQuantitaArticolo(articoloId, delta, extraFields) {
   db.collection(KEYS.articoli).doc(String(articoloId)).update(update).catch((err) => {
     console.error(err);
     state.syncError = "Sincronizzazione non riuscita: " + err.message;
-    render();
+    renderAutomatico();
   });
 }
 
@@ -105,7 +114,7 @@ async function controllaAggiornamento() {
     const data = await res.json();
     if (data && data.version && data.version !== APP_VERSION && data.version !== state.aggiornamentoDisponibile) {
       state.aggiornamentoDisponibile = data.version;
-      render();
+      renderAutomatico();
     }
   } catch (e) { /* offline o rete assente: si riprova al giro successivo, nessun errore da mostrare */ }
 }
@@ -1153,7 +1162,7 @@ function renderLavoroForm() {
           <button type="button" data-action="add-materiale">+</button>
         </div>
         <datalist id="materialiList">${[...new Set(state.articoli.map((a) => a.nome))].map((n) => `<option value="${esc(n)}"></option>`).join("")}</datalist>
-        <p style="font-size:11px;opacity:.5;margin:2px 0 8px;">Se il nome corrisponde a un articolo a magazzino, la quantità viene scalata in automatico.</p>
+        <p style="font-size:11px;opacity:.5;margin:2px 0 8px;">Se il nome corrisponde a un articolo a magazzino, la quantità viene scalata quando salvi il lavoretto.</p>
         <div class="chip-row" id="materialiChips">${materiali.map((m, i) => `<span class="chip">${esc(typeof m === "string" ? m : m.nome)}${typeof m === "object" && m.quantita > 1 ? " ×" + m.quantita : ""}${typeof m === "object" && m.articoloId ? " &#128230;" : ""}<span class="rm" data-action="rm-materiale" data-idx="${i}">&#10005;</span></span>`).join("")}</div>
       </div>
 
@@ -2183,13 +2192,10 @@ root.addEventListener("click", (e) => {
     const nome = inp.value.trim();
     if (!nome) return;
     const quantita = Math.max(1, Number(qtaInp.value) || 1);
+    // Qui NON si tocca il magazzino: lo scarico avviene solo quando si preme "Salva lavoretto".
+    // Così, se si annulla il form, le quantità restano com'erano.
     const articolo = state.articoli.find((a) => a.nome.toLowerCase() === nome.toLowerCase());
-    let articoloId = null;
-    if (articolo) {
-      incrementaQuantitaArticolo(articolo.id, -quantita);
-      articolo.quantita = (Number(articolo.quantita) || 0) - quantita; // copia locale, poi confermata da Firestore
-      articoloId = articolo.id;
-    }
+    const articoloId = articolo ? articolo.id : null;
     state.formLavoro.materiali = [...(state.formLavoro.materiali || []), { nome, quantita, articoloId }];
     refreshMaterialiChips();
     inp.value = "";
@@ -2199,15 +2205,7 @@ root.addEventListener("click", (e) => {
   }
   if (action === "rm-materiale") {
     const idx = Number(el.dataset.idx);
-    const entry = state.formLavoro.materiali[idx];
-    if (entry && typeof entry === "object" && entry.articoloId) {
-      const articolo = state.articoli.find((a) => a.id === entry.articoloId);
-      if (articolo) {
-        incrementaQuantitaArticolo(articolo.id, entry.quantita);
-        articolo.quantita = (Number(articolo.quantita) || 0) + entry.quantita; // copia locale, poi confermata da Firestore
-      }
-    }
-    state.formLavoro.materiali.splice(idx, 1);
+    state.formLavoro.materiali.splice(idx, 1); // il magazzino si aggiorna solo al salvataggio del lavoro
     refreshMaterialiChips();
     return;
   }
@@ -2524,6 +2522,25 @@ root.addEventListener("submit", (e) => {
     const impiantoAssociato = state.impianti.find((i) => i.nome.toLowerCase() === job.cliente.toLowerCase());
     job.impiantoId = impiantoAssociato ? impiantoAssociato.id : "";
     if (!job.cliente || !job.descrizione) return;
+    // Magazzino: si scala (o si restituisce) solo la differenza tra i materiali già salvati prima
+    // e quelli presenti ora nel lavoro, con incremento atomico su Firestore.
+    const lavoroPrecedente = state.lavori.find((j) => j.id === job.id);
+    const pezziPerArticolo = (lista) => {
+      const m = new Map();
+      (lista || []).forEach((x) => {
+        if (x && typeof x === "object" && x.articoloId) m.set(x.articoloId, (m.get(x.articoloId) || 0) + (Number(x.quantita) || 0));
+      });
+      return m;
+    };
+    const prima = pezziPerArticolo(lavoroPrecedente && lavoroPrecedente.materiali);
+    const dopo = pezziPerArticolo(job.materiali);
+    new Set([...prima.keys(), ...dopo.keys()]).forEach((articoloId) => {
+      const delta = (dopo.get(articoloId) || 0) - (prima.get(articoloId) || 0);
+      if (delta === 0) return;
+      incrementaQuantitaArticolo(articoloId, -delta);
+      const art = state.articoli.find((a) => a.id === articoloId);
+      if (art) art.quantita = (Number(art.quantita) || 0) - delta; // copia locale, poi confermata da Firestore
+    });
     const idx = state.lavori.findIndex((j) => j.id === job.id);
     if (idx >= 0) state.lavori[idx] = job; else state.lavori.unshift(job);
     state.lavori.sort((a, b) => (b.data || "").localeCompare(a.data || ""));
