@@ -1,6 +1,10 @@
 "use strict";
 
-const APP_VERSION = "6.03";
+const APP_VERSION = "6.04";
+// Interruttore "copia per collega": nello zip consegnato a un'altra persona vale true.
+// Nasconde le personalizzazioni di Aldo (nome, batterie 7Ah/2Ah, scritte) e al posto di
+// "Esporta per collega" mostra "Importa dati dal modello".
+const MODALITA_COLLEGA = false;
 const KEYS = { lavori: "todo_lavori", articoli: "todo_articoli", movimenti: "todo_movimenti", impianti: "todo_impianti", coda: "todo_coda", impegni: "todo_impegni", catalogo: "todo_catalogo", preventivi: "todo_preventivi" };
 
 // ============ SINCRONIZZAZIONE FIREBASE (Firestore + Storage) ============
@@ -64,19 +68,26 @@ async function pushToFirestore(coll, arr) {
   const prevMap = new Map(prev.filter((it) => it && it.id != null).map((it) => [String(it.id), it]));
   const attuali = arr.filter((it) => it && it.id != null);
   const nowIds = new Set(attuali.map((it) => String(it.id)));
-  const batch = db.batch();
-  let modifiche = 0;
+  const operazioni = [];
   for (const item of attuali) {
     const id = String(item.id);
     const precedente = prevMap.get(id);
     if (precedente && JSON.stringify(precedente) === JSON.stringify(item)) continue;
     const clone = JSON.parse(JSON.stringify(item));
     await convertiFotoRicorsivo(clone, coll, id, { n: 0 });
-    batch.set(db.collection(coll).doc(id), clone);
-    modifiche++;
+    operazioni.push({ set: clone, id });
   }
-  prevMap.forEach((_, id) => { if (!nowIds.has(id)) { batch.delete(db.collection(coll).doc(id)); modifiche++; } });
-  if (modifiche > 0) await batch.commit();
+  prevMap.forEach((_, id) => { if (!nowIds.has(id)) operazioni.push({ del: true, id }); });
+  // Firestore accetta al massimo 500 operazioni per batch: si salva a blocchi da 400
+  // (serve per importare cataloghi grandi in un colpo solo).
+  for (let i = 0; i < operazioni.length; i += 400) {
+    const batch = db.batch();
+    operazioni.slice(i, i + 400).forEach((op) => {
+      const ref = db.collection(coll).doc(op.id);
+      if (op.del) batch.delete(ref); else batch.set(ref, op.set);
+    });
+    await batch.commit();
+  }
 }
 
 function saveArr(key, arr) {
@@ -179,6 +190,7 @@ const state = {
 
   showSettings: false, showAddMenu: false, showNavMenu: false,
   backupMsg: "",
+  esportandoModello: false, modelloMsg: "",
   restoring: false,
 };
 
@@ -796,7 +808,7 @@ function renderTopbar() {
           &#9881;&#65039;${state.syncError ? `<span class="backup-dot" title="${esc(state.syncError)}"></span>` : backupInRitardo() ? `<span class="backup-dot"></span>` : ""}
         </button>
       </div>
-      <p class="brand-sub">v.${APP_VERSION} &middot; Claude AI x Aldo</p>
+      <p class="brand-sub">v.${APP_VERSION}${MODALITA_COLLEGA ? "" : " &middot; Claude AI x Aldo"}</p>
       ${fmtUltimaModifica() ? `<p class="brand-sub" style="opacity:.7;margin-top:-2px;">${fmtUltimaModifica()}</p>` : ""}
     </div>`;
 }
@@ -813,8 +825,8 @@ function renderSettings() {
         <label class="field" style="margin-bottom:14px;">
           <label style="margin-bottom:2px;display:block;">Account</label>
           <p style="font-size:12px;font-weight:700;margin:0 0 2px;">${esc((state.authUser && state.authUser.email) || "")}</p>
-          <p style="font-size:10px;opacity:.6;margin:0 0 8px;">Dispositivo: ${esc(getDeviceLabel())} &middot; dati sincronizzati in tempo reale su Cellulare, aldo_portatile e aldo_server.</p>
-          <input class="input" type="text" id="deviceLabelInput" value="${esc(getDeviceLabel())}" placeholder="Es. aldo_portatile, Cellulare" style="margin-bottom:8px;" />
+          <p style="font-size:10px;opacity:.6;margin:0 0 8px;">Dispositivo: ${esc(getDeviceLabel())} &middot; ${MODALITA_COLLEGA ? "dati sincronizzati in tempo reale sui dispositivi collegati con questo account." : "dati sincronizzati in tempo reale su Cellulare, aldo_portatile e aldo_server."}</p>
+          <input class="input" type="text" id="deviceLabelInput" value="${esc(getDeviceLabel())}" placeholder="${MODALITA_COLLEGA ? "Es. Cellulare, PC ufficio" : "Es. aldo_portatile, Cellulare"}" style="margin-bottom:8px;" />
           <button class="btn-secondary" data-action="logout">Esci da questo account</button>
         </label>
         ${state.syncError ? `<p class="mono" style="font-size:10.5px;color:#B23A2E;font-weight:700;margin:-8px 0 10px;">&#9888; ${esc(state.syncError)}</p>` : ""}
@@ -827,6 +839,16 @@ function renderSettings() {
         <label class="btn-secondary" for="restoreInput" data-action="noop" style="display:block;text-align:center;">${state.restoring ? "Ripristino..." : "Ripristina backup generale"}</label>
         <p style="font-size:10px;opacity:.55;margin:-4px 0 8px;line-height:1.4;">Il ripristino sostituisce tutti i dati e li carica su Firebase, visibili subito su tutti e 3 i dispositivi.</p>
         ${state.backupMsg ? `<p class="settings-msg" style="margin-top:4px;">${esc(state.backupMsg)}</p>` : ""}
+
+        ${MODALITA_COLLEGA ? `
+        <label class="field"><label style="margin:14px 0 4px;display:block;">Importa dal modello</label></label>
+        <p style="font-size:10px;opacity:.6;margin:0 0 8px;line-height:1.4;">Carica il file ricevuto con catalogo prodotti, preventivi e testo introduttivo. I dati gi&agrave; presenti restano, quelli con lo stesso identificativo vengono sostituiti.</p>
+        <input type="file" id="importModelloInput" accept="application/json" class="file-input" data-action="noop" />
+        <label class="btn-secondary" for="importModelloInput" data-action="noop" style="display:block;text-align:center;">Importa dati dal modello</label>` : `
+        <label class="field"><label style="margin:14px 0 4px;display:block;">Modello per collega</label></label>
+        <p style="font-size:10px;opacity:.6;margin:0 0 8px;line-height:1.4;">Esporta solo catalogo prodotti (foto comprese), preventivi e testo introduttivo. Niente lavori, impianti, cassa o magazzino. Attenzione: i preventivi contengono nome e indirizzo dei clienti.</p>
+        <button class="btn-secondary" data-action="esporta-modello" style="width:100%;">${state.esportandoModello ? "Preparazione file..." : "Esporta per collega — scarica file"}</button>`}
+        ${state.modelloMsg ? `<p class="settings-msg" style="margin-top:6px;">${esc(state.modelloMsg)}</p>` : ""}
 
         <label class="field"><label style="margin:14px 0 4px;display:block;">Memoria</label></label>
         <p style="font-size:10px;opacity:.6;margin:0 0 8px;line-height:1.4;">Il telefono può, in rari casi, liberare spazio cancellando i dati dell'app. Chiedere memoria "persistente" riduce il rischio (fai comunque backup regolari).</p>
@@ -914,7 +936,7 @@ function batterieQuantita(ah) {
 function renderHome() {
   const oggiIso = oggi();
   const tra7 = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
-  const nome = "Aldo";
+  const nome = MODALITA_COLLEGA ? "" : "Aldo";
   const dataLunga = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
   const dataCap = dataLunga.charAt(0).toUpperCase() + dataLunga.slice(1);
 
@@ -944,7 +966,7 @@ function renderHome() {
     <div class="home-top">
       <div>
         <p class="home-date">${esc(dataCap)}</p>
-        <h1 class="home-hello">Ciao ${nome}</h1>
+        <h1 class="home-hello">Ciao${nome ? " " + nome : ""}</h1>
       </div>
       <button class="gear home-gear" data-action="open-settings" aria-label="Impostazioni">&#9881;&#65039;${state.syncError ? `<span class="backup-dot" title="${esc(state.syncError)}"></span>` : backupInRitardo() ? `<span class="backup-dot"></span>` : ""}</button>
     </div>
@@ -954,21 +976,21 @@ function renderHome() {
         <span class="ult-list">${primiDaFare.length ? primiDaFare.map((c) => `
           <span class="ult-row"><span class="ult-main"><b>${esc(c.cliente)}</b></span></span>`).join("") : `<span class="tile-sub">Niente in coda</span>`}</span>
       </button>
-      <button class="tile tile-wide tile-magazzino" data-action="set-tab" data-tab="magazzino">
+      ${MODALITA_COLLEGA ? tile("preventivi", "tile-preventivi", "Preventivi", state.preventivi.length) : `<button class="tile tile-wide tile-magazzino" data-action="set-tab" data-tab="magazzino">
         <span class="tile-label">Batterie 12V in magazzino</span>
         <span class="bat-row">${batBox("7 Ah", bat7)}${batBox("2 Ah", bat2)}</span>
-      </button>
+      </button>`}
       ${tile("cassa", "tile-cassa", "Cassa", (saldoTotale < 0 ? "&minus;" : "") + "&euro;" + euro(Math.abs(saldoTotale)), "tile-num-md")}
       ${tile("impegni", "tile-impegni", "Impegni", impegniSettimana)}
       ${tile("impianti", "tile-impianti", "Impianti", state.impianti.length)}
-      ${tile("preventivi", "tile-preventivi", "Preventivi", state.preventivi.length)}
+      ${MODALITA_COLLEGA ? "" : tile("preventivi", "tile-preventivi", "Preventivi", state.preventivi.length)}
       <button class="tile tile-wide tile-lavori" data-action="set-tab" data-tab="lavori">
         <span class="tile-label">Ultimi interventi</span>
         <span class="ult-list">${ultimi.length ? ultimi.map((j) => `
           <span class="ult-row"><span class="ult-main"><b>${esc(j.cliente)}</b></span><span class="ult-date">${j.data ? esc(fmtData(j.data)) : ""}</span></span>`).join("") : `<span class="tile-sub">Nessun intervento registrato</span>`}</span>
       </button>
     </div>
-    <p class="home-foot">v.${APP_VERSION} &middot; Claude AI x Aldo${fmtUltimaModifica() ? "<br>" + fmtUltimaModifica() : ""}</p>
+    <p class="home-foot">v.${APP_VERSION}${MODALITA_COLLEGA ? "" : " &middot; Claude AI x Aldo"}${fmtUltimaModifica() ? "<br>" + fmtUltimaModifica() : ""}</p>
     <button class="add-bar" data-action="open-add-menu"><span>Aggiungi qualcosa</span><span class="add-plus">+</span></button>`;
 }
 
@@ -1887,6 +1909,80 @@ async function backupData() {
   setTimeout(() => { state.backupMsg = ""; render(); }, 3000);
 }
 
+async function esportaModelloCollega() {
+  if (state.esportandoModello) return;
+  state.esportandoModello = true;
+  state.modelloMsg = "";
+  render();
+  let fotoPerse = 0;
+  const risolviFoto = async (obj) => {
+    if (obj && typeof obj.foto === "string" && obj.foto.indexOf("http") === 0) {
+      const d = await urlAFotoDataUrl(obj.foto);
+      if (d && d.indexOf("data:image") === 0) obj.foto = d;
+      else { obj.foto = ""; fotoPerse++; }
+    }
+  };
+  try {
+    const catalogo = JSON.parse(JSON.stringify(state.catalogo));
+    const preventivi = JSON.parse(JSON.stringify(state.preventivi));
+    await Promise.all(catalogo.map(risolviFoto));
+    await Promise.all(preventivi.flatMap((pv) => (pv.voci || []).map(risolviFoto)));
+    const payload = JSON.stringify({
+      app: "TO-DO-modello", version: APP_VERSION, esportatoIl: new Date().toISOString(),
+      data: { catalogo, preventivi, testoIntro: localStorage.getItem("todo_preventivo_template") || "" },
+    });
+    const blob = new Blob([payload], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `TO-DO_modello_collega_${oggi()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    state.modelloMsg = `Esportati ${catalogo.length} articoli e ${preventivi.length} preventivi.` + (fotoPerse ? ` Attenzione: ${fotoPerse} foto non scaricabili, sono rimaste vuote.` : "");
+  } catch (e) {
+    console.error(e);
+    state.modelloMsg = "Esportazione non riuscita: " + e.message;
+  }
+  state.esportandoModello = false;
+  render();
+}
+
+function importaModelloFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      if (!parsed || parsed.app !== "TO-DO-modello" || !parsed.data) {
+        alert("Questo file non è un modello TO-DO. Usa il file creato con \"Esporta per collega\".");
+        return;
+      }
+      const d = parsed.data;
+      const nuoviCat = d.catalogo || [];
+      const nuoviPrev = d.preventivi || [];
+      if (!confirm(`Importare ${nuoviCat.length} articoli di catalogo e ${nuoviPrev.length} preventivi? Gli altri dati restano com'erano. Le foto vengono caricate in background: lascia l'app aperta qualche minuto.`)) return;
+      const unisci = (esistenti, nuovi) => {
+        const m = new Map(esistenti.map((x) => [String(x.id), x]));
+        nuovi.forEach((x) => m.set(String(x.id), x));
+        return [...m.values()];
+      };
+      state.catalogo = unisci(state.catalogo, nuoviCat);
+      state.preventivi = unisci(state.preventivi, nuoviPrev);
+      if (d.testoIntro && !localStorage.getItem("todo_preventivo_template")) localStorage.setItem("todo_preventivo_template", d.testoIntro);
+      saveArr(KEYS.catalogo, state.catalogo);
+      saveArr(KEYS.preventivi, state.preventivi);
+      state.modelloMsg = `Importati ${nuoviCat.length} articoli e ${nuoviPrev.length} preventivi.`;
+    } catch (e) {
+      console.error(e);
+      state.modelloMsg = "Importazione non riuscita: " + e.message;
+    }
+    render();
+  };
+  reader.readAsText(file);
+}
+
 function applyRestoredData(parsed) {
   const data = parsed.data || parsed;
   localStorage.removeItem("todo_preventivi_sola_lettura");
@@ -1990,6 +2086,7 @@ root.addEventListener("click", (e) => {
   if (action === "open-settings") { state.showSettings = true; render(); verificaPersistenza(false); return; }
   if (action === "close-settings") { state.showSettings = false; render(); return; }
   if (action === "backup") { backupData(); return; }
+  if (action === "esporta-modello") { esportaModelloCollega(); return; }
   if (action === "check-persist") { verificaPersistenza(true); return; }
   if (action === "logout") { if (confirm("Uscire da questo account su questo dispositivo?")) auth.signOut(); return; }
   if (action === "applica-aggiornamento") { applicaAggiornamento(); return; }
@@ -2330,6 +2427,7 @@ root.addEventListener("change", (e) => {
   }
   if (e.target.id === "remotoCheck") { togglePagamentoSection(); return; }
   if (e.target.id === "restoreInput") { restoreFromFile(e.target.files[0]); return; }
+  if (e.target.id === "importModelloInput") { importaModelloFile(e.target.files[0]); e.target.value = ""; return; }
 
   if (e.target.id === "importCatalogoInput") { importaCatalogoFile(e.target.files[0]); e.target.value = ""; return; }
   if (e.target.id === "fotoCatalogoInput") {
