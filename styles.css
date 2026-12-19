@@ -552,3 +552,15 @@ body { font-size:14px; }
   .drawer-close { display:flex; position:absolute; top:10px; right:10px; width:30px; height:30px; border-radius:50%; border:none; background:rgba(0,0,0,.18); color:#fff; align-items:center; justify-content:center; cursor:pointer; font-size:14px; }
 }
 @media (min-width: 900px) { .burger-btn { display:none; } }
+
+/* ===== v7.12 — telefono: niente barra in basso, intestazione fissa con tasto menu ===== */
+@media (max-width: 899px) {
+  .bottom-nav { display:none; }
+  .app { padding-bottom:24px; }
+  .fab { bottom:calc(20px + env(safe-area-inset-bottom)); }
+  .update-banner { bottom:0; }
+  .header { position:sticky; top:0; z-index:8; background:#fff; margin:-16px -16px 14px; padding:calc(10px + env(safe-area-inset-top)) 16px 10px; }
+  .header-brand { margin-bottom:6px; }
+  .content.sec-home { padding-bottom:100px; }
+  .home-top { position:sticky; top:0; z-index:8; background:#fff; margin:-20px -16px 0; padding:calc(14px + env(safe-area-inset-top)) 16px 8px; }
+}

@@ -1,4 +1,4 @@
-const CACHE_NAME = "todo-app-v7-11";
+const CACHE_NAME = "todo-app-v7-12";
 const CORE_ASSETS = [
   "./",
   "./index.html",

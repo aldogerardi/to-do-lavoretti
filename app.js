@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "7.11";
+const APP_VERSION = "7.12";
 // Interruttore "copia per collega": nello zip consegnato a un'altra persona vale true.
 // Nasconde le personalizzazioni di Aldo (nome, batterie 7Ah/2Ah, scritte) e al posto di
 // "Esporta per collega" mostra "Importa dati dal modello".
