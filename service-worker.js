@@ -1,4 +1,4 @@
-const CACHE_NAME = "todo-app-v7-00";
+const CACHE_NAME = "todo-app-v7-10";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -37,7 +37,7 @@ self.addEventListener("fetch", (event) => {
   }
   // prima la rete (dati sempre aggiornati); solo se offline usa l'ultima copia salvata
   event.respondWith(
-    fetch(event.request).then((response) => {
+    fetch(event.request, new URL(event.request.url).origin === self.location.origin ? { cache: "no-cache" } : undefined).then((response) => {
       if (response && response.status === 200) {
         const clone = response.clone();
         caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));

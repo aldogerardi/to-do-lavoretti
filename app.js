@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "7.00";
+const APP_VERSION = "7.10";
 // Interruttore "copia per collega": nello zip consegnato a un'altra persona vale true.
 // Nasconde le personalizzazioni di Aldo (nome, batterie 7Ah/2Ah, scritte) e al posto di
 // "Esporta per collega" mostra "Importa dati dal modello".
@@ -800,17 +800,35 @@ function updateBadge() {
   } catch (e) { /* non supportato su questo dispositivo */ }
 }
 
+const _I = (d, extra) => `<svg class="svg-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}${extra || ""}</svg>`;
+const ICONE = {
+  home: _I('<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>'),
+  lavori: _I('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>'),
+  preventivi: _I('<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/>'),
+  magazzino: _I('<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 8.7 5 8.7-5"/>'),
+  coda: _I('<path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>'),
+  impegni: _I('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>'),
+  impianti: _I('<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>'),
+  cassa: _I('<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>'),
+  settings: _I('<path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/>'),
+  menu: _I('<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>'),
+};
+// tabella visibile solo su schermi larghi (su telefono restano le righe compatte)
+function tabellaPC(colonne, righe) {
+  if (!righe.length) return "";
+  return `<div class="lista-table-wrap"><table class="lista-table"><thead><tr>${colonne.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${righe.map((r) => `<tr ${r.attr || ""}>${r.celle.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+const _matita = (azione, id) => `<button class="edit-pencil" data-action="${azione}" data-id="${id}" aria-label="Modifica">&#9999;&#65039;</button>`;
+
 function renderTopbar() {
   return `
     <div class="header-brand">
       <div class="header-brand-top">
-        <span class="brand-left"><button class="home-btn" data-action="go-home" aria-label="Home">&#8962;</button><span class="brand-name">TO-DO</span></span>
+        <span class="brand-left"><button class="home-btn" data-action="go-home" aria-label="Home">${ICONE.home}</button><span class="brand-name">TO-DO</span><span class="brand-sub">v.${APP_VERSION}${MODALITA_COLLEGA ? "" : " &middot; Claude AI x Aldo"}</span></span>
         <button class="gear" data-action="open-settings" aria-label="Impostazioni">
-          &#9881;&#65039;${state.syncError ? `<span class="backup-dot" title="${esc(state.syncError)}"></span>` : backupInRitardo() ? `<span class="backup-dot"></span>` : ""}
+          ${ICONE.settings}${state.syncError ? `<span class="backup-dot" title="${esc(state.syncError)}"></span>` : backupInRitardo() ? `<span class="backup-dot"></span>` : ""}
         </button>
       </div>
-      <p class="brand-sub">v.${APP_VERSION}${MODALITA_COLLEGA ? "" : " &middot; Claude AI x Aldo"}</p>
-      ${fmtUltimaModifica() ? `<p class="brand-sub" style="opacity:.7;margin-top:-2px;">${fmtUltimaModifica()}</p>` : ""}
     </div>`;
 }
 
@@ -861,15 +879,15 @@ function renderSettings() {
 
 function renderSideNav() {
   const voci = [
-    ["home", "&#127968;", "Home"],
-    ["lavori", "&#128295;", "Lavori"],
-    ["preventivi", "&#128221;", "Preventivi"],
-    ["magazzino", "&#128230;", "Magazzino"],
-    ["coda", "&#128203;", "Da fare"],
-    ["impegni", "&#128197;", "Impegni"],
-    ["impianti", "&#128680;", "Impianti"],
-    ["cassa", "&#128176;", "Cassa"],
-    ["settings", "&#9881;&#65039;", "Impostazioni"],
+    ["home", ICONE.home, "Home"],
+    ["lavori", ICONE.lavori, "Lavori"],
+    ["preventivi", ICONE.preventivi, "Preventivi"],
+    ["magazzino", ICONE.magazzino, "Magazzino"],
+    ["coda", ICONE.coda, "Da fare"],
+    ["impegni", ICONE.impegni, "Impegni"],
+    ["impianti", ICONE.impianti, "Impianti"],
+    ["cassa", ICONE.cassa, "Cassa"],
+    ["settings", ICONE.settings, "Impostazioni"],
   ];
   return `<aside class="side-nav"><div class="side-brand">TO-DO<small>v.${APP_VERSION}</small></div>${voci.map(([k, ico, label]) => `
     <button class="side-btn ${state.tab === k ? "active" : ""}" data-action="nav-pick" data-go="${k}"><span class="ico">${ico}</span>${label}</button>`).join("")}</aside>`;
@@ -877,14 +895,14 @@ function renderSideNav() {
 
 function renderBottomNav() {
   if (state.tab === "home") return "";
-  const tabs = [["lavori", "&#128295;", "Lavori"], ["preventivi", "&#128221;", "Preventivi"], ["magazzino", "&#128230;", "Magazzino"]];
+  const tabs = [["lavori", ICONE.lavori, "Lavori"], ["preventivi", ICONE.preventivi, "Preventivi"], ["magazzino", ICONE.magazzino, "Magazzino"]];
   const inMenu = ["coda", "impegni", "impianti", "cassa"].includes(state.tab);
   return `<nav class="bottom-nav">${tabs.map(([key, ico, label]) => `
     <button class="nav-btn ${state.tab === key ? "active" : ""}" data-action="set-tab" data-tab="${key}">
       <span class="ico">${ico}</span>${label}
     </button>`).join("")}
     <button class="nav-btn ${inMenu ? "active" : ""}" data-action="open-nav-menu">
-      <span class="ico">&#9776;</span>Men&ugrave;
+      <span class="ico">${ICONE.menu}</span>Men&ugrave;
     </button></nav>`;
 }
 
@@ -985,7 +1003,7 @@ function renderHome() {
         <p class="home-date">${esc(dataCap)}</p>
         <h1 class="home-hello">Ciao${nome ? " " + nome : ""}</h1>
       </div>
-      <button class="gear home-gear" data-action="open-settings" aria-label="Impostazioni">&#9881;&#65039;${state.syncError ? `<span class="backup-dot" title="${esc(state.syncError)}"></span>` : backupInRitardo() ? `<span class="backup-dot"></span>` : ""}</button>
+      <button class="gear home-gear" data-action="open-settings" aria-label="Impostazioni">${ICONE.settings}${state.syncError ? `<span class="backup-dot" title="${esc(state.syncError)}"></span>` : backupInRitardo() ? `<span class="backup-dot"></span>` : ""}</button>
     </div>
     <div class="tiles">
       <button class="tile tile-hero tile-dafare" data-action="set-tab" data-tab="coda">
@@ -1144,7 +1162,7 @@ function renderLavoriLista() {
       <td class="mono t-imp">${imp}</td><td>${stato}</td>
       <td><button class="edit-pencil" data-action="edit-lavoro" data-id="${job.id}" aria-label="Modifica">&#9999;&#65039;</button></td></tr>`;
   }).join("");
-  const tabella = filtered.length ? `<div class="lavori-table-wrap"><table class="lavori-table"><thead><tr><th>N&deg;</th><th>Data</th><th>Cliente</th><th>Lavoro</th><th>Importo</th><th>Stato</th><th></th></tr></thead><tbody>${righe}</tbody></table></div>` : "";
+  const tabella = filtered.length ? `<div class="lista-table-wrap"><table class="lista-table"><thead><tr><th>N&deg;</th><th>Data</th><th>Cliente</th><th>Lavoro</th><th>Importo</th><th>Stato</th><th></th></tr></thead><tbody>${righe}</tbody></table></div>` : "";
 
   return headerLavori() + `
     <div class="searchbar"><span>&#128269;</span><input id="searchLavori" placeholder="Cerca cliente o lavoro..." value="${esc(state.queryLavori)}" /></div>
@@ -1159,7 +1177,7 @@ function renderLavoriLista() {
         ${[...new Set(state.lavori.map((j) => (j.data || "").slice(0, 4)).filter(Boolean))].sort().reverse().map((y) => `<option value="anno:${y}" ${state.filterLavori === "anno:" + y ? "selected" : ""}>Anno ${y} (${state.lavori.filter((j) => matchFiltroLavoro(j, "anno:" + y)).length})</option>`).join("")}
       </select>
     </div>
-    ${filtered.length === 0 ? `<div class="empty"><span class="ico">&#128295;</span><p>Nessun lavoretto qui. Aggiungine uno con il tasto +.</p></div>` : `<div class="lavori-cards">${cards}</div>${tabella}`}
+    ${filtered.length === 0 ? `<div class="empty"><span class="ico">&#128295;</span><p>Nessun lavoretto qui. Aggiungine uno con il tasto +.</p></div>` : `<div class="lista-cards">${cards}</div>${tabella}`}
     <button class="fab" data-action="new-lavoro">+</button>`;
 }
 
@@ -1296,10 +1314,10 @@ function renderMagazzinoLista() {
         <div><p class="kicker">Scorte materiali</p><h1>Magazzino</h1></div>
         <div class="header-stat"><div class="num">&euro;${euro(valore)}</div><div class="label">valore stock</div></div>
       </div>
-      <p class="mono" style="font-size:10px;margin-top:12px;background:var(--ink);color:#fff;display:inline-block;padding:3px 9px;border-radius:6px;font-weight:800;">${state.articoli.length} articoli a magazzino</p>
+      <p class="head-note">${state.articoli.length} articoli a magazzino</p>
     </div>
     <div class="searchbar"><span>&#128269;</span><input id="searchMagazzino" placeholder="Cerca articolo..." value="${esc(state.queryMagazzino)}" /></div>
-    ${filtered.length === 0 ? `<div class="empty"><span class="ico">&#128230;</span><p>Magazzino vuoto. Registra un carico con il tasto +.</p></div>` : cards}
+    ${filtered.length === 0 ? `<div class="empty"><span class="ico">&#128230;</span><p>Magazzino vuoto. Registra un carico con il tasto +.</p></div>` : `<div class="lista-cards">${cards}</div>${tabellaPC(["Articolo", "Fornitore", "Ultimo carico", "Quantit&agrave;", "Costo/pz", ""], filtered.map((a) => ({ attr: `data-action="edit-articolo" data-id="${a.id}"`, celle: [`<b class="t-cli">${esc(a.nome)}</b>`, esc(a.fornitore || ""), esc(a.dataUltimoCarico || ""), `<span class="mono">${esc(a.quantita)} pz</span>`, `<span class="mono">&euro;${euro(a.costoUnitario)}</span>`, _matita("edit-articolo", a.id)] })))}`}
     <button class="fab" data-action="new-articolo">+</button>`;
 }
 
@@ -1384,7 +1402,7 @@ function renderImpegniLista() {
       </div>
     </div>
     <div class="searchbar"><span>&#128269;</span><input id="searchImpegni" placeholder="Cerca per cliente o luogo..." value="${esc(state.queryImpegni)}" /></div>
-    ${filtered.length === 0 ? `<div class="empty"><span class="ico">&#128197;</span><p>Nessun impegno in agenda. Aggiungine uno con il tasto +.</p></div>` : cards}
+    ${filtered.length === 0 ? `<div class="empty"><span class="ico">&#128197;</span><p>Nessun impegno in agenda. Aggiungine uno con il tasto +.</p></div>` : `<div class="lista-cards">${cards}</div>${tabellaPC(["N&deg;", "Data", "Ora", "Cliente", "Luogo", "Note", ""], filtered.map((i) => ({ attr: `data-action="edit-impegno" data-id="${i.id}"`, celle: [`<span class="mono">${esc(i.numeroImpegno || "")}</span>`, fmtData(i.data), esc(i.ora || ""), `<b class="t-cli">${esc(i.cliente)}</b>`, esc(i.luogo || ""), esc(i.note || ""), _matita("edit-impegno", i.id)] })))}`}
     <button class="fab" data-action="new-impegno">+</button>`;
 }
 
@@ -1486,7 +1504,7 @@ function renderImpiantiLista() {
         ${anniImpianti.map((y) => `<option value="anno:${y}" ${state.filterImpianti === "anno:" + y ? "selected" : ""}>Anno ${y} (${state.impianti.filter((i) => (i.dataImpianto || "").endsWith(y)).length})</option>`).join("")}
       </select>
     </div>
-    ${filtered.length === 0 ? `<div class="empty"><span class="ico">&#128680;</span><p>Nessun impianto registrato. Aggiungine uno con il tasto +.</p></div>` : cards}
+    ${filtered.length === 0 ? `<div class="empty"><span class="ico">&#128680;</span><p>Nessun impianto registrato. Aggiungine uno con il tasto +.</p></div>` : `<div class="lista-cards">${cards}</div>${tabellaPC(["N&deg;", "Impianto", "Centrale", "Data", "Note", ""], filtered.map((i) => ({ attr: `data-action="edit-impianto" data-id="${i.id}"`, celle: [`<span class="mono">${esc(i.numeroImpianto || "")}</span>`, `<b class="t-cli">${esc(i.nome)}</b>`, i.tipoCentrale ? `<span class="badge green">${esc(i.tipoCentrale)}</span>` : "", esc(i.dataImpianto || ""), esc(i.note || ""), _matita("edit-impianto", i.id)] })))}`}
     <button class="fab" data-action="new-impianto">+</button>`;
 }
 
@@ -1604,7 +1622,7 @@ function renderElencoPreventivi() {
       </div>
     </div>`).join("");
   return `
-    ${ordinati.length === 0 ? `<div class="empty"><span class="ico">&#128221;</span><p>Nessun preventivo ancora. Creane uno con il tasto +.</p></div>` : cards}
+    ${ordinati.length === 0 ? `<div class="empty"><span class="ico">&#128221;</span><p>Nessun preventivo ancora. Creane uno con il tasto +.</p></div>` : `<div class="lista-cards">${cards}</div>${tabellaPC(["N&deg;", "Data", "Cliente", "Voci", "Totale"], ordinati.map((p) => ({ attr: `data-action="open-preventivo" data-id="${p.id}"`, celle: [`<span class="mono">${esc(p.numero || "")}</span>`, fmtData(p.data), `<b class="t-cli">${esc(p.clienteNome)}</b>`, String((p.voci || []).length), `<span class="mono">&euro;${euro(p.totale)}</span>`] })))}`}
     ${localStorage.getItem("todo_preventivi_sola_lettura") ? "" : `<button class="fab" data-action="new-preventivo">+</button>`}`;
 }
 
@@ -1629,7 +1647,7 @@ function renderCatalogoLista() {
     <div class="searchbar"><span>&#128269;</span><input id="searchCatalogo" placeholder="Cerca articolo o codice..." value="${esc(state.queryCatalogo)}" /></div>
     <input type="file" id="importCatalogoInput" accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" class="file-input" data-action="noop" />
     <label class="btn-secondary" for="importCatalogoInput" data-action="noop" style="display:block;text-align:center;">Importa catalogo da Excel/CSV</label>
-    ${filtered.length === 0 ? `<div class="empty"><span class="ico">&#128230;</span><p>Catalogo vuoto. Aggiungi un articolo col tasto +.</p></div>` : cards}
+    ${filtered.length === 0 ? `<div class="empty"><span class="ico">&#128230;</span><p>Catalogo vuoto. Aggiungi un articolo col tasto +.</p></div>` : `<div class="lista-cards">${cards}</div>${tabellaPC(["Codice", "Articolo", "Descrizione", "Costo", ""], filtered.map((a) => ({ attr: `data-action="edit-catalogo" data-id="${a.id}"`, celle: [`<span class="mono">${esc(a.codice || "")}</span>`, `<b class="t-cli">${esc(a.nome)}</b>`, esc(a.descrizione || ""), `<span class="mono">&euro;${euro(a.costoUnitario)}</span>`, _matita("edit-catalogo", a.id)] })))}`}
     ${localStorage.getItem("todo_preventivi_sola_lettura") ? "" : `<button class="fab" data-action="new-catalogo">+</button>`}`;
 }
 
@@ -1788,7 +1806,7 @@ function renderCassaLista() {
         <span style="color:#8A2A20;background:rgba(255,255,255,.75);padding:2px 8px;border-radius:6px;">&#8595; &euro;${euro(usciteTotali)} uscite</span>
       </div>
     </div>
-    ${righe.length === 0 ? `<div class="empty"><span class="ico">&#128176;</span><p>Nessun movimento ancora.</p></div>` : `<div>${rowsHtml}</div>`}
+    ${righe.length === 0 ? `<div class="empty"><span class="ico">&#128176;</span><p>Nessun movimento ancora.</p></div>` : `<div class="lista-cards">${rowsHtml}</div>${tabellaPC(["Data", "Descrizione", "Origine", "Importo", ""], righe.map((r) => ({ celle: [fmtData(r.data), esc(r.descrizione), r.origine === "lavoro" ? "lavoretto" : r.origine === "magazzino" ? "acquisto materiali" : "manuale", `<b class="mono ${r.tipo === "entrata" ? "amt-in" : "amt-out"}">${r.tipo === "entrata" ? "+" : "&minus;"}&euro;${euro(r.importo)}</b>`, r.origine !== "lavoro" ? `<button class="del" data-action="delete-movimento" data-id="${r.id}" aria-label="Elimina">&#10005;</button>` : ""] })))}`}
     <button class="fab" data-action="new-movimento">+</button>`;
 }
 
