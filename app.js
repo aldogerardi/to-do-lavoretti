@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "6.04";
+const APP_VERSION = "7.00";
 // Interruttore "copia per collega": nello zip consegnato a un'altra persona vale true.
 // Nasconde le personalizzazioni di Aldo (nome, batterie 7Ah/2Ah, scritte) e al posto di
 // "Esporta per collega" mostra "Importa dati dal modello".
@@ -784,6 +784,7 @@ function render() {
     state.showPreview ? renderPreviewOverlay() : "",
     state.showAddMenu ? renderAddMenu() : "",
     state.showNavMenu ? renderNavMenu() : "",
+    renderSideNav(),
     `<div class="content sec-${{ home: "home", lavori: "lavori", coda: "dafare", impegni: "impegni", magazzino: "magazzino", impianti: "impianti", cassa: "cassa", preventivi: "preventivi" }[state.tab] || "lavori"}">${renderTabContent()}</div>`,
     renderBottomNav(),
   ];
@@ -856,6 +857,22 @@ function renderSettings() {
         <button class="btn-secondary" data-action="check-persist">Richiedi/verifica memoria persistente</button>
       </div>
     </div>`;
+}
+
+function renderSideNav() {
+  const voci = [
+    ["home", "&#127968;", "Home"],
+    ["lavori", "&#128295;", "Lavori"],
+    ["preventivi", "&#128221;", "Preventivi"],
+    ["magazzino", "&#128230;", "Magazzino"],
+    ["coda", "&#128203;", "Da fare"],
+    ["impegni", "&#128197;", "Impegni"],
+    ["impianti", "&#128680;", "Impianti"],
+    ["cassa", "&#128176;", "Cassa"],
+    ["settings", "&#9881;&#65039;", "Impostazioni"],
+  ];
+  return `<aside class="side-nav"><div class="side-brand">TO-DO<small>v.${APP_VERSION}</small></div>${voci.map(([k, ico, label]) => `
+    <button class="side-btn ${state.tab === k ? "active" : ""}" data-action="nav-pick" data-go="${k}"><span class="ico">${ico}</span>${label}</button>`).join("")}</aside>`;
 }
 
 function renderBottomNav() {
@@ -1098,8 +1115,8 @@ function renderLavoriLista() {
       <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
         <p class="tag-title" style="margin:0;">${esc(job.cliente)}</p>
         ${!job.remoto && !job.inGaranzia ? `<span class="badge ${payClass}">${payLabel}</span>` : ""}
-        ${job.inGaranzia ? `<span class="badge amber">&#128737;&#65039; garanzia${job.garanziaScadenza ? " fino al " + fmtData(job.garanziaScadenza) : ""}</span>` : ""}
-        ${job.remoto ? `<span class="badge blue">&#128225; da remoto</span>` : ""}
+        ${job.inGaranzia ? `<span class="badge blue">&#128737;&#65039; garanzia${job.garanziaScadenza ? " fino al " + fmtData(job.garanziaScadenza) : ""}</span>` : ""}
+        ${job.remoto ? `<span class="badge neutral">&#128225; da remoto</span>` : ""}
       </div>
       <p class="tag-sub" style="margin-top:2px;">${esc(job.descrizione)}</p>
       <div class="tag-top" style="margin-top:6px;align-items:center;">
@@ -1112,6 +1129,22 @@ function renderLavoriLista() {
       </div>
     </div>`;
   }).join("");
+
+  const righe = filtered.map((job) => {
+    const stato = job.remoto ? `<span class="badge neutral">da remoto</span>` :
+      job.inGaranzia ? `<span class="badge blue">garanzia</span>` :
+      job.statoPagamento === "pagato" ? `<span class="badge green">Pagato</span>` :
+      job.statoPagamento === "acconto" ? `<span class="badge amber">Acconto</span>` : `<span class="badge red">Da pagare</span>`;
+    const imp = job.remoto || job.inGaranzia ? "&mdash;" :
+      job.statoPagamento === "acconto" ? `&euro;${euro(job.acconto)} / &euro;${euro(job.importo)}` :
+      job.importo ? `&euro;${esc(job.importo)}` : "&mdash;";
+    return `<tr data-action="open-lavoro-detail" data-id="${job.id}">
+      <td class="mono">${esc(job.numeroIntervento || "")}</td><td class="mono">${fmtData(job.data)}</td>
+      <td class="t-cli">${esc(job.cliente)}</td><td>${esc(job.descrizione)}</td>
+      <td class="mono t-imp">${imp}</td><td>${stato}</td>
+      <td><button class="edit-pencil" data-action="edit-lavoro" data-id="${job.id}" aria-label="Modifica">&#9999;&#65039;</button></td></tr>`;
+  }).join("");
+  const tabella = filtered.length ? `<div class="lavori-table-wrap"><table class="lavori-table"><thead><tr><th>N&deg;</th><th>Data</th><th>Cliente</th><th>Lavoro</th><th>Importo</th><th>Stato</th><th></th></tr></thead><tbody>${righe}</tbody></table></div>` : "";
 
   return headerLavori() + `
     <div class="searchbar"><span>&#128269;</span><input id="searchLavori" placeholder="Cerca cliente o lavoro..." value="${esc(state.queryLavori)}" /></div>
@@ -1126,7 +1159,7 @@ function renderLavoriLista() {
         ${[...new Set(state.lavori.map((j) => (j.data || "").slice(0, 4)).filter(Boolean))].sort().reverse().map((y) => `<option value="anno:${y}" ${state.filterLavori === "anno:" + y ? "selected" : ""}>Anno ${y} (${state.lavori.filter((j) => matchFiltroLavoro(j, "anno:" + y)).length})</option>`).join("")}
       </select>
     </div>
-    ${filtered.length === 0 ? `<div class="empty"><span class="ico">&#128295;</span><p>Nessun lavoretto qui. Aggiungine uno con il tasto +.</p></div>` : cards}
+    ${filtered.length === 0 ? `<div class="empty"><span class="ico">&#128295;</span><p>Nessun lavoretto qui. Aggiungine uno con il tasto +.</p></div>` : `<div class="lavori-cards">${cards}</div>${tabella}`}
     <button class="fab" data-action="new-lavoro">+</button>`;
 }
 
@@ -1224,8 +1257,8 @@ function renderLavoroDettaglio() {
       <p style="margin-top:12px;font-size:14px;line-height:1.5;">${esc(j.descrizione)}</p>
       <div class="tag-badges" style="margin-top:16px;">
         ${!j.remoto && !j.inGaranzia ? `<span class="badge ${payClass}">${payLabel}${j.statoPagamento !== "acconto" && j.importo ? " &middot; &euro;" + esc(j.importo) : ""}</span>` : ""}
-        ${j.inGaranzia ? `<span class="badge amber">&#128737;&#65039; garanzia${j.garanziaScadenza ? " fino al " + fmtData(j.garanziaScadenza) : ""}</span>` : ""}
-        ${j.remoto ? `<span class="badge blue">&#128225; da remoto</span>` : ""}
+        ${j.inGaranzia ? `<span class="badge blue">&#128737;&#65039; garanzia${j.garanziaScadenza ? " fino al " + fmtData(j.garanziaScadenza) : ""}</span>` : ""}
+        ${j.remoto ? `<span class="badge neutral">&#128225; da remoto</span>` : ""}
       </div>
       ${j.materiali && j.materiali.length ? `<div class="detail-section"><p class="lbl">Materiali usati</p><div class="chip-row">${j.materiali.map((m) => `<span class="chip">${esc(typeof m === "string" ? m : m.nome)}${typeof m === "object" && m.quantita > 1 ? " ×" + m.quantita : ""}</span>`).join("")}</div></div>` : ""}
       ${j.foto && j.foto.length ? `<div class="detail-section"><p class="lbl">Foto</p><div class="photo-row">${j.foto.map((f) => `<img src="${f}" style="width:80px;height:80px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />`).join("")}</div></div>` : ""}
@@ -1420,8 +1453,8 @@ function renderImpiantiLista() {
       ${(() => {
         const r = riepilogoInterventiImpianto(i.id);
         const badges = `
-          ${r.garanzia.length ? `<span class="badge amber badge-count">&#127873; ${r.garanzia.length}</span>` : ""}
-          ${r.remoto.length ? `<span class="badge blue badge-count">&#128225; ${r.remoto.length}</span>` : ""}
+          ${r.garanzia.length ? `<span class="badge blue badge-count">&#127873; ${r.garanzia.length}</span>` : ""}
+          ${r.remoto.length ? `<span class="badge neutral badge-count">&#128225; ${r.remoto.length}</span>` : ""}
           ${r.pagato.length ? `<span class="badge green badge-count">&#128176; ${r.pagato.length}</span>` : ""}
           ${r.daPagare.length ? `<span class="badge red badge-count">&#128184; ${r.daPagare.length}</span>` : ""}`;
         return badges.trim() ? `<div class="tag-badges" style="margin-top:6px;">${badges}</div>` : "";

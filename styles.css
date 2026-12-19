@@ -332,3 +332,108 @@ body { font-weight: 500; }
 .tile-hero .ult-row { padding: 10px 14px; }
 .tile-lavori .ult-row { padding: 9px 14px; }
 .ult-row .ult-main b { font-size: 15px; }
+
+/* ===== v7.0 — tema arancio, sfondo bianco, bordi color crema ===== */
+:root {
+  --o-main:#E06A1B; --o-dark:#C4540F; --o-soft:#FDEEE2; --o-line:#F0D9C8; --o-text:#2A2320; --o-text2:#8A6A55;
+  --ink:#2A2320; --paper:#FFFFFF; --card:#FFFFFF; --line:#F0D9C8;
+  --soft: 0 0 0 1px #F0D9C8;
+  --accent:#E06A1B; --accent-2:#F29A4A; --accent-text:#FFFFFF;
+}
+html, body { background:#FFFFFF; }
+.sec-lavori, .sec-dafare, .sec-impianti, .sec-magazzino, .sec-cassa, .sec-impegni, .sec-preventivi, .sec-home { --tint:#FDEEE2; --on-tint:#D9611A; }
+.sec-home { --tint:#FDEEE2; --on-tint:#2A2320; }
+
+.header { background:#fff; color:var(--o-text); border:1.5px solid var(--o-line); border-radius:20px; }
+.header .kicker { background:var(--o-soft); color:var(--o-dark); }
+.header h1 { color:var(--o-text); }
+.header-stat { background:var(--o-main); border-radius:14px; }
+.header-stat .num, .header-stat .label { color:#fff; }
+.brand-name { color:var(--o-dark); }
+.brand-sub, .sec-dafare .brand-sub { color:var(--o-text2); opacity:1; }
+.home-btn, .header-brand .gear { background:#fff; border:1.5px solid var(--o-line); color:var(--o-dark); }
+.header-brand .gear.home-gear, .home-gear { border:1.5px solid var(--o-line); box-shadow:none; }
+.home-hello { color:var(--o-text); }
+.home-date { color:var(--o-text2); }
+
+.tag-card, .detail-card, .movement-row, .searchbar, .add-item { box-shadow:none; border:1.5px solid var(--o-line); border-radius:16px; }
+.back-btn { box-shadow:none; border:1.5px solid var(--o-line); }
+.sheet-close { box-shadow:none; border:1.5px solid var(--o-line); }
+.sheet { background:#fff; }
+.add-ico { background:var(--o-soft); }
+.input, textarea.input, select.input, .euro-input, .filter-btn, .seg-btn, .chip, .btn-secondary, .reorder-btn, .photo-add { border-color:var(--o-line); }
+.input:focus { box-shadow:0 0 0 4px var(--o-soft); border-color:var(--o-main); }
+.filter-btn.active, .seg-btn.active, .sec-dafare .filter-btn.active { background:var(--o-main); color:#fff; }
+.btn-primary { background:var(--o-main); }
+.add-row button { background:var(--o-main); }
+.edit-pencil, .edit-link { background:var(--o-soft); color:var(--o-dark); }
+.fab { background:var(--o-main); box-shadow:0 6px 16px rgba(224,106,27,.35); }
+
+/* pillole di stato */
+.badge { border:1.5px solid; padding:2px 10px; font-weight:700; }
+.badge.green { background:#E6F6EC; color:#1A7F4B; border-color:#1A7F4B; }
+.badge.amber { background:#FFF4DC; color:#A35A00; border-color:#E8A21A; }
+.badge.red { background:#FDEAEA; color:#B3261E; border-color:#D8504A; }
+.badge.blue { background:#E8F0FC; color:#2A5DB0; border-color:#4A86D8; }
+.badge.neutral { background:#fff; color:#7A5A45; border-color:var(--o-line); }
+
+/* barra in basso e barra "Aggiungi" */
+.bottom-nav { background:var(--o-main); box-shadow:0 8px 22px rgba(224,106,27,.4); }
+.nav-btn { color:#FFE6D3; }
+.nav-btn.active { color:#fff; background:rgba(0,0,0,.16); }
+.add-bar { background:var(--o-main); color:#fff; }
+.add-plus { background:#fff; color:var(--o-main); }
+.add-item-current { outline:2px solid var(--o-main); }
+.update-banner { background:var(--o-main); color:#fff; }
+.update-banner button { background:#fff; color:var(--o-dark); }
+
+/* home: riquadri crema, "Da fare" arancio pieno */
+.tile { background:var(--o-soft); color:var(--o-text); border:1.5px solid var(--o-line); }
+.tile-dafare { background:var(--o-main); color:#fff; border-color:var(--o-main); }
+.tile-magazzino, .tile-cassa, .tile-impegni, .tile-impianti, .tile-lavori, .tile-preventivi { --bg:var(--o-soft); --on:var(--o-text); }
+.tile-label { color:var(--o-dark); opacity:1; }
+.tile-dafare .tile-label { color:#fff; }
+.ult-row, .bat-box { background:#fff; border:1.5px solid var(--o-line); }
+.bat-box.zero { background:#FDEAEA; color:#B3261E; border-color:#D8504A; }
+.home-foot { color:var(--o-text2); }
+
+/* tabella lavori e barra laterale: solo schermi larghi */
+.side-nav { display:none; }
+.lavori-table-wrap { display:none; }
+@media (min-width: 900px) {
+  html, body { background:#fff; }
+  .app { max-width:none; margin:0; box-shadow:none; padding-left:210px; padding-bottom:24px; background:#fff; }
+  .side-nav { display:flex; flex-direction:column; position:fixed; left:0; top:0; bottom:0; width:210px; background:var(--o-main); padding:16px 0; z-index:20; overflow-y:auto; }
+  .side-brand { color:#fff; font-family:var(--mono); font-weight:800; font-size:20px; letter-spacing:.1em; padding:4px 18px 16px; }
+  .side-brand small { display:block; font-size:10px; font-weight:600; letter-spacing:.04em; color:#FFE6D3; margin-top:2px; }
+  .side-btn { display:flex; align-items:center; gap:10px; background:none; border:none; border-left:3px solid transparent; color:#FFE6D3; font-size:14px; font-weight:600; padding:10px 18px; cursor:pointer; text-align:left; width:100%; }
+  .side-btn .ico { font-size:18px; width:22px; text-align:center; }
+  .side-btn:hover { background:rgba(0,0,0,.1); }
+  .side-btn.active { background:var(--o-dark); color:#fff; border-left-color:#fff; font-weight:800; }
+  .bottom-nav { display:none; }
+  .content { max-width:1040px; margin:0 auto; padding:24px 28px; }
+  .content.sec-home { max-width:760px; padding:28px 28px 110px; }
+  .fab { right:32px; bottom:32px; }
+  .add-bar { left:auto; right:32px; bottom:28px; width:280px; max-width:none; transform:none; }
+  .add-bar:active { transform:scale(.98); }
+  .update-banner { left:226px; right:16px; bottom:16px; width:auto; max-width:none; transform:none; }
+  .update-banner.nav-hidden { transform:translateY(calc(100% + 32px)); }
+  .home-btn { display:none; }
+  .lavori-cards { display:none; }
+  .lavori-table-wrap { display:block; border:1.5px solid var(--o-line); border-radius:16px; overflow:hidden; }
+  .lavori-table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  .lavori-table th { text-align:left; font-weight:700; color:var(--o-text2); padding:10px 12px; border-bottom:1.5px solid var(--o-line); background:#fff; font-size:12px; }
+  .lavori-table td { padding:10px 12px; border-bottom:1px solid #F7ECE2; vertical-align:middle; }
+  .lavori-table tbody tr { cursor:pointer; }
+  .lavori-table tbody tr:hover { background:var(--o-soft); }
+  .lavori-table tbody tr:last-child td { border-bottom:none; }
+  .t-cli { color:var(--o-dark); font-weight:800; }
+  .t-imp { white-space:nowrap; }
+  .sheet { max-width:520px; border-radius:24px; margin-bottom:5vh; align-self:center; }
+  .overlay { align-items:center; }
+}
+@media (min-width:640px) and (max-width:899px) {
+  html, body { background:#FBF1E8; }
+}
+.tile-dafare .ult-row { color:var(--o-text); background:#fff; border-color:#fff; }
+.tile-dafare .tile-sub { color:#fff; }
