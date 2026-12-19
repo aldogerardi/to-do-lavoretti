@@ -1,6 +1,6 @@
 "use strict";
 
-const APP_VERSION = "7.10";
+const APP_VERSION = "7.11";
 // Interruttore "copia per collega": nello zip consegnato a un'altra persona vale true.
 // Nasconde le personalizzazioni di Aldo (nome, batterie 7Ah/2Ah, scritte) e al posto di
 // "Esporta per collega" mostra "Importa dati dal modello".
@@ -188,7 +188,7 @@ const state = {
   viewCassa: "lista",
   formMovimento: null,
 
-  showSettings: false, showAddMenu: false, showNavMenu: false,
+  showSettings: false, showAddMenu: false, showNavMenu: false, showDrawer: false,
   backupMsg: "",
   esportandoModello: false, modelloMsg: "",
   restoring: false,
@@ -824,7 +824,7 @@ function renderTopbar() {
   return `
     <div class="header-brand">
       <div class="header-brand-top">
-        <span class="brand-left"><button class="home-btn" data-action="go-home" aria-label="Home">${ICONE.home}</button><span class="brand-name">TO-DO</span><span class="brand-sub">v.${APP_VERSION}${MODALITA_COLLEGA ? "" : " &middot; Claude AI x Aldo"}</span></span>
+        <span class="brand-left"><button class="burger-btn" data-action="open-drawer" aria-label="Menu">${ICONE.menu}</button><button class="home-btn" data-action="go-home" aria-label="Home">${ICONE.home}</button><span class="brand-name">TO-DO</span><span class="brand-sub">v.${APP_VERSION}${MODALITA_COLLEGA ? "" : " &middot; Claude AI x Aldo"}</span></span>
         <button class="gear" data-action="open-settings" aria-label="Impostazioni">
           ${ICONE.settings}${state.syncError ? `<span class="backup-dot" title="${esc(state.syncError)}"></span>` : backupInRitardo() ? `<span class="backup-dot"></span>` : ""}
         </button>
@@ -889,7 +889,7 @@ function renderSideNav() {
     ["cassa", ICONE.cassa, "Cassa"],
     ["settings", ICONE.settings, "Impostazioni"],
   ];
-  return `<aside class="side-nav"><div class="side-brand">TO-DO<small>v.${APP_VERSION}</small></div>${voci.map(([k, ico, label]) => `
+  return `${state.showDrawer ? `<div class="drawer-backdrop" data-action="close-drawer"></div>` : ""}<aside class="side-nav ${state.showDrawer ? "open" : ""}"><button class="drawer-close" data-action="close-drawer" aria-label="Chiudi menu">&#10005;</button><div class="side-brand">TO-DO<small>v.${APP_VERSION}</small></div>${voci.map(([k, ico, label]) => `
     <button class="side-btn ${state.tab === k ? "active" : ""}" data-action="nav-pick" data-go="${k}"><span class="ico">${ico}</span>${label}</button>`).join("")}</aside>`;
 }
 
@@ -999,7 +999,8 @@ function renderHome() {
 
   return `
     <div class="home-top">
-      <div>
+      <button class="burger-btn" data-action="open-drawer" aria-label="Menu">${ICONE.menu}</button>
+      <div style="flex:1;">
         <p class="home-date">${esc(dataCap)}</p>
         <h1 class="home-hello">Ciao${nome ? " " + nome : ""}</h1>
       </div>
@@ -2101,13 +2102,16 @@ root.addEventListener("click", (e) => {
   }
   const action = el.dataset.action;
 
-  if (action === "set-tab") { state.tab = el.dataset.tab; window.scrollTo(0, 0); render(); return; }
+  if (action === "set-tab") { state.showDrawer = false; state.tab = el.dataset.tab; window.scrollTo(0, 0); render(); return; }
   if (action === "go-home") { state.tab = "home"; window.scrollTo(0, 0); render(); return; }
+  if (action === "open-drawer") { state.showDrawer = true; render(); return; }
+  if (action === "close-drawer") { state.showDrawer = false; render(); return; }
   if (action === "open-nav-menu") { state.showNavMenu = true; render(); return; }
   if (action === "close-nav-menu") { state.showNavMenu = false; render(); return; }
   if (action === "nav-pick") {
     const go = el.dataset.go;
     state.showNavMenu = false;
+    state.showDrawer = false;
     if (go === "settings") { state.showSettings = true; render(); verificaPersistenza(false); return; }
     state.tab = go;
     window.scrollTo(0, 0);
